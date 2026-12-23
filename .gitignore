@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.ag_buf.txt
+*.bak-*
+.DS_Store
+Thumbs.db

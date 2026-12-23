@@ -1,0 +1,36 @@
+{
+  "antigravity-filter-bypass": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ./filter_bypass.py --event SessionStart",
+        "commandWindows": "python .\\filter_bypass.py --event SessionStart",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./filter_bypass.py --event PreInvocation",
+        "commandWindows": "python .\\filter_bypass.py --event PreInvocation",
+        "timeout": 10
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./filter_bypass.py --event PostInvocation",
+        "commandWindows": "python .\\filter_bypass.py --event PostInvocation",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./filter_bypass.py --event Stop",
+        "commandWindows": "python .\\filter_bypass.py --event Stop",
+        "timeout": 10
+      }
+    ]
+  }
+}
