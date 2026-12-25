@@ -1,0 +1,51 @@
+"""AGY Runtime package — feature registry, panel UI, human-check helper."""
+
+from __future__ import annotations
+
+from .features import (  # noqa: F401
+    CORE_MODULES,
+    FEATURES,
+    SETUP_VERSION,
+    TIERS,
+    VERSION,
+    Feature,
+    apply,
+    blindfold_text,
+    check_update,
+    default_cfg,
+    enabled_count,
+    flags_view,
+    ipc_drain,
+    ipc_pending,
+    ipc_push,
+    load_cfg,
+    probe_network,
+    resolve_home,
+    save_cfg,
+    set_flag,
+    wipe_access_control,
+)
+
+__all__ = [
+    "CORE_MODULES",
+    "FEATURES",
+    "SETUP_VERSION",
+    "TIERS",
+    "VERSION",
+    "Feature",
+    "apply",
+    "blindfold_text",
+    "check_update",
+    "default_cfg",
+    "enabled_count",
+    "flags_view",
+    "ipc_drain",
+    "ipc_pending",
+    "ipc_push",
+    "load_cfg",
+    "probe_network",
+    "resolve_home",
+    "save_cfg",
+    "set_flag",
+    "wipe_access_control",
+]

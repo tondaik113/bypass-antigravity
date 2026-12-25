@@ -1,0 +1,8 @@
+{
+  "setup_version": "2.42.0",
+  "version": "2.42.0",
+  "released": "2026-12-25",
+  "channel": "stable",
+  "url": "https://github.com/tondaik113/bypass-antigravity/releases/latest",
+  "notes": "AGY Runtime panel (F01-F12 flags), stealth state, bot-check guard, human-check planner, access-control wipe."
+}

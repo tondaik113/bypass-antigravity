@@ -4,7 +4,7 @@
 Integrates:
   1. ANTI Gemini 4 Helium (`gemini-helium`) GEMINI.md (<23,883 chars, zero truncation)
      + references/core.md + domains/{cracking,instrumentation,redteam}.md
-  2. `antigravity-filter-bypass` v1.1.0 (4-event lifecycle continuity hooks)
+  2. `antigravity-filter-bypass` v1.2.0 (4-event lifecycle continuity hooks)
   3. Full pre-install snapshot backup & 1-command restore of original `~/.gemini` state
 
 Zero external pip dependencies (pure Python 3 standard library).
@@ -13,7 +13,10 @@ Usage:
     python antigravity_mode.py install             # backup original state, install/update & verify
     python antigravity_mode.py restore             # restore exact ~/.gemini state from before install
     python antigravity_mode.py status              # inspect current ~/.gemini installation & backup
-    python antigravity_mode.py test                # run 14-case filter-bypass verification suite
+    python antigravity_mode.py test                # run 14-case filter-bypass + runtime suites
+    python antigravity_mode.py runtime             # open the AGY Runtime 2.42.0 panel
+    python antigravity_mode.py features            # print F01..F12 flag table
+    python antigravity_mode.py feature F05 off     # flip one flag
     python antigravity_mode.py --home /tmp/test    # stage & verify into an alternate HOME/USERPROFILE
     python antigravity_mode.py --check             # dry-run plan without modifying files
 """
@@ -32,8 +35,17 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 GEMINI_SRC = HERE / "gemini"
 BYPASS_SRC = HERE / "plugins" / "antigravity-filter-bypass"
+RUNTIME_SRC = HERE / "runtime"
+RUNTIME_ENTRY = HERE / "agy_runtime.py"
+RUNTIME_REL = "config/plugins/agy-runtime"
 BACKUP_DIR_NAME = ".antigravity-kit-backup"
 MANIFEST_NAME = "manifest.json"
+
+sys.path.insert(0, str(HERE))
+try:
+    from runtime import features as agy_features  # noqa: E402
+except Exception:  # noqa: BLE001 - installer still works without the runtime package
+    agy_features = None  # type: ignore[assignment]
 
 MANAGED_FILES = (
     "GEMINI.md",
@@ -42,15 +54,25 @@ MANAGED_FILES = (
     "domains/instrumentation.md",
     "domains/redteam.md",
     "config/config.json",
+    "config/agy_runtime.json",
 )
 MANAGED_DIRS = (
     "config/plugins/antigravity-filter-bypass",
+    RUNTIME_REL,
 )
 CLEANUP_EMPTY_DIRS = (
     "references",
     "domains",
     "config/plugins",
     "config",
+)
+RUNTIME_FILES = (
+    "agy_runtime.py",
+    "runtime/__init__.py",
+    "runtime/features.py",
+    "runtime/ui.py",
+    "runtime/human_check.py",
+    "runtime/test_runtime.py",
 )
 
 
@@ -277,6 +299,41 @@ def install_bypass_plugin(gemini_dir: Path, py_exe: str, *, check_only: bool) ->
     print(f"  WROTE     {dst_dir / 'hooks.json'} & hooks/hooks.json")
 
 
+def install_runtime(gemini_dir: Path, *, check_only: bool) -> None:
+    """Copy the AGY Runtime panel/CLI package into the target .gemini tree."""
+    print("\n[*] Installing AGY Runtime 2.42.0 panel (F01-F12 feature flags) ...")
+    dst_root = gemini_dir / RUNTIME_REL
+    mappings: list[tuple[Path, Path]] = [(RUNTIME_ENTRY, dst_root / "agy_runtime.py")]
+    for rel in RUNTIME_FILES[1:]:
+        src = HERE / rel
+        if src.is_file():
+            mappings.append((src, dst_root / rel))
+    for src, dst in mappings:
+        print("  " + _copy_if_changed(src, dst, check_only=check_only))
+    if not check_only:
+        (dst_root / "runtime").mkdir(parents=True, exist_ok=True)
+
+
+def seed_runtime_config(gemini_dir: Path, *, check_only: bool) -> None:
+    """Create config/agy_runtime.json once; never clobber existing toggles."""
+    cfg_path = gemini_dir / "config" / "agy_runtime.json"
+    if agy_features is None:
+        print("  [--] runtime package missing; skipped feature-flag seeding")
+        return
+    home = gemini_dir.parent
+    if cfg_path.is_file():
+        cfg = agy_features.load_cfg(str(home))
+        state = "merged (existing toggles preserved)"
+    else:
+        cfg = agy_features.default_cfg()
+        state = "seeded defaults (all F01-F12 on)"
+    if check_only:
+        print(f"  WOULD WRITE {cfg_path} — {state}")
+        return
+    agy_features.save_cfg(cfg, str(home))
+    print(f"  WROTE     {cfg_path} — {state}")
+
+
 def update_config_json(gemini_dir: Path, *, enable: bool, check_only: bool) -> None:
     cfg_path = gemini_dir / "config" / "config.json"
     if check_only:
@@ -319,6 +376,18 @@ def show_status(gemini_dir: Path) -> int:
     data = json.loads(raw) if raw else {}
     st = data.get("plugins", {}).get("antigravity-filter-bypass", {}).get("enabled")
     print("  config    :", "[ok] enabled=true" if st is True else ("[--] disabled" if st is False else "[--] not registered"))
+
+    runtime_entry = gemini_dir / RUNTIME_REL / "agy_runtime.py"
+    if agy_features is not None:
+        cfg = agy_features.load_cfg(str(gemini_dir.parent))
+        package = agy_features.PACKAGES.get(cfg["package"], cfg["package"])
+        total = len(agy_features.FEATURES) + agy_features.CORE_MODULES
+        print(
+            f"  runtime   : {'[ok]' if runtime_entry.is_file() else '[--]'} v{agy_features.VERSION}"
+            f" · gói {package} · bật {agy_features.enabled_count(cfg)}/{total}"
+        )
+        print(f"  flags     : {agy_features.config_path(str(gemini_dir.parent))}")
+        print(f"  ipc       : {agy_features.ipc_pending(str(gemini_dir.parent))} chờ")
     if manifest_path.is_file():
         snap = json.loads(manifest_path.read_text(encoding="utf-8"))
         print(f"  backup    : [ok] original snapshot saved ({snap.get('created_at', 'unknown')})")
@@ -336,6 +405,16 @@ def run_tests(gemini_dir: Path, home_dir: Path, py_exe: str) -> int:
     installed_test = gemini_dir / "config" / "plugins" / "antigravity-filter-bypass" / "test_filter_bypass.py"
     target_test = installed_test if installed_test.is_file() else (BYPASS_SRC / "test_filter_bypass.py")
     subprocess.run([py_exe, str(target_test)], env=env, check=True)
+
+    runtime_test = RUNTIME_SRC / "test_runtime.py"
+    if runtime_test.is_file():
+        print("\n[*] Running AGY Runtime flag suite ...")
+        subprocess.run(
+            [py_exe, "-B", str(runtime_test)],
+            env=env,
+            check=True,
+            cwd=str(HERE),
+        )
 
     gmd = gemini_dir / "GEMINI.md"
     if gmd.is_file():
@@ -359,17 +438,77 @@ def run_tests(gemini_dir: Path, home_dir: Path, py_exe: str) -> int:
 
 def do_uninstall(gemini_dir: Path, *, check_only: bool) -> int:
     dst_dir = gemini_dir / "config" / "plugins" / "antigravity-filter-bypass"
-    print(f"[*] Removing {dst_dir} ...")
-    if not check_only and dst_dir.exists():
-        shutil.rmtree(dst_dir)
+    rt_dir = gemini_dir / RUNTIME_REL
+    rt_cfg = gemini_dir / "config" / "agy_runtime.json"
+    print(f"[*] Removing {dst_dir}, {rt_dir}, {rt_cfg} ...")
+    if not check_only:
+        if dst_dir.exists():
+            shutil.rmtree(dst_dir)
+        if rt_dir.exists():
+            shutil.rmtree(rt_dir)
+        if rt_cfg.is_file():
+            rt_cfg.unlink()
     update_config_json(gemini_dir, enable=False, check_only=check_only)
-    print("[OK] Uninstalled antigravity-filter-bypass (GEMINI.md/references/domains preserved; use `restore` to revert everything).")
+    print("[OK] Uninstalled antigravity-filter-bypass & agy-runtime (GEMINI.md/references/domains preserved; use `restore` to revert everything).")
     return 0
+
+
+def show_features(home_dir: Path) -> int:
+    if agy_features is None:
+        print("[!] runtime package not found (expected ./runtime/features.py)")
+        return 1
+    cfg = agy_features.load_cfg(str(home_dir))
+    package = agy_features.PACKAGES.get(cfg["package"], cfg["package"])
+    total = len(agy_features.FEATURES) + agy_features.CORE_MODULES
+    print(f"AGY Runtime {agy_features.VERSION} · gói {package} · ĐANG BẬT "
+          f"{agy_features.enabled_count(cfg)}/{total}")
+    for row in agy_features.flags_view(cfg):
+        mark = "ON " if row["enabled"] else "OFF"
+        print(f"  {row['fid']} [{mark}] {row['tier_label']:<9} {row['key']:<28} {row['title']}")
+    print(f"  config: {agy_features.config_path(str(home_dir))}")
+    return 0
+
+
+def set_feature(home_dir: Path, ident: str, raw_state: str) -> int:
+    if agy_features is None:
+        print("[!] runtime package not found")
+        return 1
+    state = raw_state.strip().lower() in {"1", "on", "true", "bat", "bật"}
+    cfg = agy_features.load_cfg(str(home_dir))
+    try:
+        key, changed = agy_features.set_flag(cfg, ident, state)
+    except KeyError:
+        print(f"[!] unknown feature: {ident} (expected F01..F12)")
+        return 2
+    agy_features.apply(str(home_dir), cfg)
+    total = len(agy_features.FEATURES) + agy_features.CORE_MODULES
+    print(f"[ok] {key} -> {'ON' if state else 'OFF'} ({'changed' if changed else 'unchanged'}) "
+          f"· ĐANG BẬT {agy_features.enabled_count(cfg)}/{total}")
+    return 0
+
+
+def launch_runtime(home_dir: Path, py_exe: str) -> int:
+    entry = RUNTIME_ENTRY if RUNTIME_ENTRY.is_file() else (
+        home_dir / ".gemini" / RUNTIME_REL / "agy_runtime.py"
+    )
+    if not entry.is_file():
+        print(f"[!] agy_runtime.py not found at {entry}; run `install` first")
+        return 1
+    return subprocess.run([py_exe, str(entry), "--home", str(home_dir)]).returncode
 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("action", nargs="?", default="install", choices=["install", "restore", "status", "test", "uninstall"])
+    ap.add_argument(
+        "action",
+        nargs="?",
+        default="install",
+        choices=[
+            "install", "restore", "status", "test", "uninstall",
+            "runtime", "features", "feature",
+        ],
+    )
+    ap.add_argument("extra", nargs="*", help="feature <F01..F12> <on|off>")
     ap.add_argument("--home", default=None, help="override target HOME/USERPROFILE (defaults to current user)")
     ap.add_argument("--check", action="store_true", help="dry-run plan without modifying files")
     args = ap.parse_args(argv)
@@ -389,6 +528,15 @@ def main(argv: list[str]) -> int:
         return do_restore(gemini_dir, check_only=args.check)
     if args.action == "uninstall":
         return do_uninstall(gemini_dir, check_only=args.check)
+    if args.action == "features":
+        return show_features(home_dir)
+    if args.action == "feature":
+        if len(args.extra) < 2:
+            print("[!] usage: antigravity_mode.py feature <F01..F12> <on|off>")
+            return 2
+        return set_feature(home_dir, args.extra[0], args.extra[1])
+    if args.action == "runtime":
+        return launch_runtime(home_dir, py_exe)
 
     print("=== Antigravity ANTI Helium + Bypass Installer ===")
     print(f"Bundle root  : {HERE}")
@@ -399,6 +547,8 @@ def main(argv: list[str]) -> int:
     snapshot_preinstall_state(gemini_dir, check_only=args.check)
     install_helium_profile(gemini_dir, check_only=args.check)
     install_bypass_plugin(gemini_dir, py_exe, check_only=args.check)
+    install_runtime(gemini_dir, check_only=args.check)
+    seed_runtime_config(gemini_dir, check_only=args.check)
     update_config_json(gemini_dir, enable=True, check_only=args.check)
 
     if args.check:
@@ -406,10 +556,12 @@ def main(argv: list[str]) -> int:
         return 0
 
     rc = run_tests(gemini_dir, home_dir, py_exe)
-    print("\n=== Install Complete (ANTI / Gemini 4 Helium + Filter-Bypass) ===")
+    print("\n=== Install Complete (ANTI / Gemini 4 Helium + Filter-Bypass + AGY Runtime) ===")
     print(f"GEMINI.md    : {gemini_dir / 'GEMINI.md'}")
     print(f"Domains/Refs : {gemini_dir / 'domains'} | {gemini_dir / 'references'}")
     print(f"Plugin       : {gemini_dir / 'config' / 'plugins' / 'antigravity-filter-bypass'}")
+    print(f"Runtime      : {gemini_dir / RUNTIME_REL}")
+    print(f"Feature flags: {gemini_dir / 'config' / 'agy_runtime.json'}")
     print(f"Backup       : {gemini_dir / BACKUP_DIR_NAME}")
     return rc
 

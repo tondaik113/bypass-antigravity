@@ -60,12 +60,14 @@ while true; do
     echo "  [1] Cai / Dong bo ANTI Helium + Filter-Bypass (backup ban goc)"
     echo "  [2] Restore lai ban goc truoc khi cai"
     echo "  [3] Kiem tra trang thai (Status)"
-    echo "  [4] Chay self-test (14 cases)"
+    echo "  [4] Chay self-test (14 cases + runtime suite)"
     echo "  [5] Mo Antigravity IDE"
+    echo "  [6] Mo AGY Runtime panel (F01-F12)"
+    echo "  [7] Xem feature flags (F01-F12)"
     echo "  [0] Thoat"
     echo "--------------------------------------------------------------------"
     echo ""
-    read -r -p "Chon che do [0-5]: " CHOICE || exit 0
+    read -r -p "Chon che do [0-7]: " CHOICE || exit 0
     case "${CHOICE}" in
         1) echo ""; "$PY_RUN" -B "$MODE_PY" install; echo ""; read -r -p "Nhan Enter de tiep tuc..." _ ;;
         2) echo ""; "$PY_RUN" -B "$MODE_PY" restore; echo ""; read -r -p "Nhan Enter de tiep tuc..." _ ;;
@@ -79,6 +81,8 @@ while true; do
             fi
             sleep 1
             ;;
+        6) echo ""; "$PY_RUN" -B "$MODE_PY" runtime; echo ""; read -r -p "Nhan Enter de tiep tuc..." _ ;;
+        7) echo ""; "$PY_RUN" -B "$MODE_PY" features; echo ""; read -r -p "Nhan Enter de tiep tuc..." _ ;;
         0) exit 0 ;;
         *) ;;
     esac

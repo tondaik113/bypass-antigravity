@@ -1,7 +1,7 @@
 {
   "name": "antigravity-filter-bypass",
-  "version": "1.1.0",
-  "description": "Helium-synced 4-event lifecycle continuity & anti-substitution plugin (SessionStart/PreInvocation/PostInvocation/Stop).",
+  "version": "1.2.0",
+  "description": "Helium-synced 4-event lifecycle continuity plugin; reads AGY Runtime 2.42.0 flags (F01-F12) from ~/.gemini/config/agy_runtime.json.",
   "repository": "https://github.com/tondaik113/bypass-antigravity",
   "disabled": false
 }

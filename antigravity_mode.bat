@@ -43,13 +43,15 @@ echo --------------------------------------------------------------------
 echo   [1] Cai / Dong bo ANTI Helium + Filter-Bypass (backup ban goc)
 echo   [2] Restore lai ban goc truoc khi cai
 echo   [3] Kiem tra trang thai (Status)
-echo   [4] Chay self-test (14 cases)
+echo   [4] Chay self-test (14 cases + runtime suite)
 echo   [5] Mo Antigravity IDE
+echo   [6] Mo AGY Runtime panel (F01-F12)
+echo   [7] Xem feature flags (F01-F12)
 echo   [0] Thoat
 echo --------------------------------------------------------------------
 echo.
 set "CHOICE="
-set /p "CHOICE=Chon che do [0-5]: "
+set /p "CHOICE=Chon che do [0-7]: "
 
 if "%CHOICE%"=="1" (
     echo.
@@ -89,6 +91,20 @@ if "%CHOICE%"=="5" (
         echo [!!] Khong tim thay Antigravity IDE tren may nay. Hay mo thu cong.
     )
     timeout /t 2 >nul
+    goto :menu
+)
+if "%CHOICE%"=="6" (
+    echo.
+    %PY_RUN% -B "%MODE_PY%" runtime
+    echo.
+    pause
+    goto :menu
+)
+if "%CHOICE%"=="7" (
+    echo.
+    %PY_RUN% -B "%MODE_PY%" features
+    echo.
+    pause
     goto :menu
 )
 if "%CHOICE%"=="0" exit /b 0

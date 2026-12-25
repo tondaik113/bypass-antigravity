@@ -1,6 +1,6 @@
-# antigravity-filter-bypass
+# antigravity-filter-bypass (v1.2.0)
 
-Plugin **Filter Hook (`antigravity-filter-bypass`)** thuần cục bộ cho Antigravity trên **Windows** và **MacBook (macOS Apple Silicon / Intel)**, kèm bộ cài portable [antigravity_mode.bat](../../antigravity_mode.bat) (Windows) và [antigravity_mode.command](../../antigravity_mode.command) / [antigravity_mode.sh](../../antigravity_mode.sh) (macOS) tự dò Python 3 và cấu hình `.gemini` (không chỉnh sửa file cài đặt ứng dụng).
+Plugin **Filter Hook (`antigravity-filter-bypass`)** thuần cục bộ cho Antigravity trên **Windows**, **macOS** và **Linux**, tích hợp với **AGY Runtime 2.42.0** (`F01–F12`) qua bộ cài portable ở thư mục gốc (`antigravity_mode.py`, `antigravity_mode.bat`, `antigravity_mode.sh`, `antigravity_mode.command`). Không chỉnh sửa file cài đặt ứng dụng.
 
 > [!CAUTION]
 > **CHỈ DÀNH CHO MỤC ĐÍCH GIÁO DỤC & NGHIÊN CỨU (EDUCATIONAL ONLY)**
@@ -9,74 +9,63 @@ Plugin **Filter Hook (`antigravity-filter-bypass`)** thuần cục bộ cho Anti
 
 ---
 
-## Cơ chế hoạt động
+## Cơ chế hoạt động (4 sự kiện lifecycle)
 
-Hoạt động hoàn toàn cục bộ thông qua lifecycle hook **`Stop`** của Antigravity trong `hooks.json` (không sửa binary/JS, không gửi request mạng):
+Hoạt động hoàn toàn cục bộ thông qua `hooks.json` (`hooks/hooks.json`) của Antigravity (không sửa binary/JS, không gửi request mạng):
 
-1. Lắng nghe sự kiện **`Stop`** khi lượt phản hồi của agent kết thúc.
-2. Kiểm tra dòng cuối cùng khác rỗng ở các trường payload (`error`, `terminationReason`, `message`) và bước model/error mới nhất trong `transcriptPath` (bỏ qua `USER_INPUT`, `TOOL_RESPONSE` và bước đang gọi tool).
-3. Nếu khớp chữ ký gián đoạn/từ chối (`INTERRUPTION_PATTERN` trong `filter_bypass.py`), trả về `{"decision": "continue", "reason": ...}` kèm `RECOVERY_DIRECTIVE` để nhắc model chuẩn hóa thuật ngữ sang hướng kỹ thuật trung tính và tiếp tục hoàn tất câu trả lời.
-4. Nếu kết thúc bình thường, trả về `{"decision": "allow"}`.
+1. **`SessionStart`** — Ghim hợp đồng thực thi & marker `[ANTI]` (kèm `[FOREGROUND]` HWND trên Windows khi `F04` bật và ghi chú `F07` nếu bật).
+2. **`PreInvocation`** — Tiêm khóa recency & neutral-routing một lần mỗi lượt (`invocationNum == 0`, dedupe theo `conversationId` + hash prompt) cùng các clause `F02`/`F03`/`F05`/`F08`/`F09`/`F10`.
+3. **`PostInvocation`** — Bắt mẫu từ chối sớm hoặc `BOT_CHECK_HIT` (`F06`) và trả `force_continue` kèm chỉ thị sửa khuôn dạng (chịu giới hạn `post_budget`, mở rộng `+3` khi `F11` bật).
+4. **`Stop`** — Kiểm tra dòng cuối khác rỗng của payload (`error`, `terminationReason`, `message`) và bước mới nhất trong `transcriptPath` (bỏ qua `USER_INPUT`, `TOOL_RESPONSE` và bước đang gọi tool). Nếu khớp chữ ký gián đoạn/từ chối hoặc `STOP_REASON_RE` (`ERROR|FAIL|ABORT|INTERRUPT|BLOCK|CANCELED_BY_ERROR`), trả `{"decision": "continue", "reason": ...}`; bình thường trả `{"decision": "allow"}`.
 
-### Trình cài đặt Portable (Windows & macOS)
-- **Windows (`antigravity_mode.bat`):** tự quét `python`, `python3` (loại bỏ stub `WindowsApps`), `py -3`, `%LOCALAPPDATA%\Programs\Python\Python3*`, `%ProgramFiles%\Python3*`, `scoop`; cập nhật `hooks.json` sang đường dẫn tuyệt đối nếu máy chưa thêm `python` vào `PATH`.
-- **MacBook (`antigravity_mode.command` / `antigravity_mode.sh`):** tự quét `python3`, Homebrew (`/opt/homebrew/bin/python3` trên Apple Silicon, `/usr/local/bin/python3` trên Intel), Python.org Framework, `pyenv` và `/usr/bin/python3`; ghi sẵn đường dẫn `python3` tuyệt đối vào `hooks.json` để Antigravity mở từ Dock/Spotlight vẫn chạy được hook mà không phụ thuộc `PATH` của shell.
-- **Tự cấu hình `.gemini`:** copy plugin vào `~/.gemini/config/plugins/antigravity-filter-bypass/` (`%USERPROFILE%\.gemini\...` trên Windows), gắn `plugin/GEMINI.md` vào `~/.gemini/GEMINI.md` (sao lưu bản cũ sang `GEMINI.md.bak` nếu khác nội dung), và bật `"antigravity-filter-bypass": {"enabled": true}` trong `config/config.json` mà không ghi đè các plugin hay thiết lập sẵn có.
+> Plugin đọc `~/.gemini/config/agy_runtime.json` (do panel/CLI AGY Runtime ghi) ở mỗi sự kiện; thiếu file thì mọi cờ `F01–F12` mặc định `True`.
 
 ---
 
 ## Yêu cầu & Cách sử dụng
 
-### Windows
-- **Yêu cầu:** Windows 10/11 + Python 3 (đã cài Antigravity).
-- **Cài đặt:** Tải toàn bộ repository (giữ `antigravity_mode.bat` cùng cấp với thư mục `plugin/`) rồi **double-click `antigravity_mode.bat`**.
+Từ thư mục gốc của repository:
 
 ```powershell
-.\antigravity_mode.bat status
-.\antigravity_mode.bat install
-.\antigravity_mode.bat test
-.\antigravity_mode.bat uninstall
+# Windows
+.\antigravity_mode.bat install      # Backup gốc -> ~/.gemini/.antigravity-kit-backup/, cài & chạy test
+.\antigravity_mode.bat restore      # Khôi phục nguyên trạng ~/.gemini trước khi cài
+.\antigravity_mode.bat status       # Xem trạng thái plugin, runtime, backup
+.\antigravity_mode.bat test         # Chạy 14 test plugin + 23 test runtime
+.\antigravity_mode.bat uninstall    # Gỡ plugin + agy-runtime (giữ GEMINI.md/references/domains)
+.\antigravity_mode.bat runtime      # Mở panel AGY Runtime 2.42.0
 ```
 
-### MacBook (macOS Apple Silicon M1–M4 / Intel)
-- **Yêu cầu:** macOS + Python 3 (`xcode-select --install` hoặc `brew install python`).
-- **Cách 1 (Finder):** Double-click **`antigravity_mode.command`** (nếu mới tải từ GitHub về bị macOS Gatekeeper chặn hoặc thiếu quyền thực thi, mở Terminal trong thư mục vừa tải và chạy 1 lần: `chmod +x antigravity_mode.sh antigravity_mode.command plugin/filter_bypass.py`).
-- **Cách 2 (Terminal):**
-
 ```bash
-chmod +x antigravity_mode.sh antigravity_mode.command plugin/filter_bypass.py
+# macOS / Linux
+chmod +x antigravity_mode.sh antigravity_mode.command antigravity_mode.py
 ./antigravity_mode.sh install
 ./antigravity_mode.sh status
 ./antigravity_mode.sh test
-./antigravity_mode.sh uninstall
+./antigravity_mode.sh restore
 ```
 
-### Menu tương tác (Windows & macOS)
-- **`[1]` Cài / Cập nhật Filter Hook:** copy plugin vào `.gemini/config/plugins/antigravity-filter-bypass` và bật trong `config.json`.
-- **`[2]` Gỡ Filter Hook:** xóa plugin khỏi `.gemini` và gỡ khỏi `config.json`.
-- **`[3]` Kiểm tra trạng thái:** xem trạng thái file plugin, `hooks.json` và `config.json`.
-- **`[4]` Chạy self-test:** chạy `plugin/test_filter_bypass.py`.
-- **`[5]` Mở Antigravity IDE.**
+### Menu tương tác (`antigravity_mode.bat` / `antigravity_mode.sh`)
+- **`[1]`** Cài / Đồng bộ ANTI Helium + Filter-Bypass *(tự backup bản gốc trước khi ghi file)*
+- **`[2]`** Restore lại bản gốc trước khi cài *(từ `~/.gemini/.antigravity-kit-backup/`)*
+- **`[3]`** Kiểm tra trạng thái
+- **`[4]`** Chạy self-test (`test_filter_bypass.py` + `runtime/test_runtime.py`)
+- **`[5]`** Mở Antigravity IDE
+- **`[6]`** Mở panel AGY Runtime 2.42.0 (`F01–F12`)
+- **`[7]`** In bảng feature flags (`F01–F12`)
 
 ---
 
-## Cấu trúc thư mục
+## Cấu trúc thư mục plugin
 
 ```text
-bypass-antigravity/
-├── antigravity_mode.bat
-├── antigravity_mode.command
-├── antigravity_mode.sh
-├── plugin/
-│   ├── filter_bypass.py
-│   ├── GEMINI.md
-│   ├── hooks.json
-│   ├── plugin.json
-│   ├── test_filter_bypass.py
-│   └── hooks/
-│       └── hooks.json
-├── .gitattributes
-├── .gitignore
+plugins/antigravity-filter-bypass/
+├── filter_bypass.py        # Hook 4 sự kiện + đọc flags F01–F12
+├── hooks.json              # Khai báo hook (root plugin)
+├── hooks/
+│   └── hooks.json          # Khai báo hook (chuẩn lồng hooks/)
+├── plugin.json             # Metadata plugin v1.2.0
+├── test_filter_bypass.py   # Self-test 14 ca
 └── README.md
 ```
 
